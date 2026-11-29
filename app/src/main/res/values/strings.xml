@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pab</string>
+    <string name="module_description">Peek a boo - hides frames in the apps you choose</string>
+
+    <string name="main_description">Apps in the LSPosed scope are the targets. Apps without rules open in capture mode. Tap a row to edit its rules</string>
+    <string name="search_hint">Search apps</string>
+    <string name="banner_files_access">Viewing and editing rules needs the \"All files access\" permission. Tap to open settings</string>
+    <string name="menu_sort_order">Sort order</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_date">By date</string>
+    <string name="sort_size">By size</string>
+    <string name="menu_configured_first">Configured apps first</string>
+    <string name="menu_show_system">Show system apps</string>
+    <string name="row_rules_count">(rules: %1$d)</string>
+    <string name="row_no_rules">(no rules saved)</string>
+
+    <string name="card_rules">Rules (class names of views to hide, one per line)</string>
+    <string name="card_capture">Capture</string>
+    <string name="note_saved_rules">Saved rules: %1$d (Download/Pab/%2$s.txt)</string>
+    <string name="note_need_access">Viewing and editing rules needs the \"All files access\" permission</string>
+    <string name="open_permission_settings">Open permission settings</string>
+    <string name="note_not_created">The rule file has not been created yet. Open the target app once and it will be created in the Download/Pab folder; you can edit it after that</string>
+    <string name="save_rules">Save rules</string>
+    <string name="toast_saved">Saved. Takes effect the next time the target app opens</string>
+    <string name="toast_save_failed">Failed to save</string>
+    <string name="capture_start">Start capture mode</string>
+    <string name="toast_recapture">The target app will open in capture mode next time</string>
+    <string name="floating_start">Launch with floating button</string>
+    <string name="floating_started">Launched %1$s with a floating capture button</string>
+    <string name="launch_failed">Could not launch %1$s</string>
+</resources>

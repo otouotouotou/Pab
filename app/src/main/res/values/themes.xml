@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Asrish と同じ指定。テーマ未指定だとデフォルトテーマの
+         アクションバーが画面上部に出て、コードで描いた
+         タイトル行 (☰ メニュー含む) がその下に隠れてしまう
+         (HyperOS 3 で実機確認、v0.13 で修正) -->
+    <style name="Theme.Pab" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

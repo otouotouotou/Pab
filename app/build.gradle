@@ -1,0 +1,80 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'io.github.otouotouotou.pab'
+    // v0.3〜 compileSdk 37: io.github.libxposed:service:102.0.0 の
+    // AAR メタデータが minCompileSdk 37 を要求するため。
+    // API 37 のプラットフォームは android-37.0 (マイナー版付き) として
+    // のみ提供されるため、release DSL で minorApiLevel まで指定する。
+    // 要 AGP 9.1.1 以降。実行要件は従来通り (minSdk 27 / targetSdk 35)
+    compileSdk {
+        version = release(37) {
+            it.minorApiLevel = 0
+        }
+    }
+
+    defaultConfig {
+        applicationId 'io.github.otouotouotou.pab'
+        // LSPosed は Android 8.1 (API 27) 以降が対象
+        minSdk 27
+        targetSdk 35
+        versionCode 45
+        versionName '0.32'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // src/main/resources の META-INF/xposed/* を APK に確実に入れる
+    // (AGP のデフォルト packaging では META-INF が除外されうるため)
+    packaging {
+        resources {
+            merges += 'META-INF/xposed/*'
+            excludes += '**'
+        }
+    }
+
+    lint {
+        // release ビルドの lintVitalRelease が、非 SDK API への反射
+        // アクセスを Fatal として止めることがあるため無効化する
+        disable 'BlockedPrivateApi'
+    }
+}
+
+// Kotlin のコンパイル先を JVM 17 にそろえる
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // Modern Xposed API (libxposed) 102。
+    // 実行時はフレームワーク側から提供されるので compileOnly
+    compileOnly 'io.github.libxposed:api:102.0.0'
+
+    // LSPosed フレームワークとの接続 (Remote Preferences) 用。
+    // 設定アプリ側でのみ使う (フック側は XposedModule 経由で読む)
+    implementation 'io.github.libxposed:service:102.0.0'
+
+    // 注: 設定の受け渡しは v0.3 から Remote Preferences 方式
+    // (Asrish と同じ)。v0.1.1〜v0.2.x の自前 ContentProvider 方式は、
+    // 対象アプリのプロセスからプロバイダに届かず (HyperOS 3 の
+    // AppsFilter で "Unknown URI" になる) 実機で保存できなかった。
+}
+
+// AGP 9 + Groovy DSL では IDE モデル用タスクが自動登録されないため、
+// Android Studio の Sync 用に空スタブを置く
+tasks.register('prepareKotlinBuildScriptModel') {}

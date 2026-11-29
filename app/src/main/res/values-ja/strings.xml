@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pab</string>
+    <string name="module_description">Peek a boo - 選んだアプリの枠を消す</string>
+
+    <string name="main_description">LSPosed のスコープに入れたアプリが対象です。ルールが無いアプリはキャプチャモードで開きます。行をタップするとルールを編集できます</string>
+    <string name="search_hint">アプリを検索</string>
+    <string name="banner_files_access">ルールの表示・編集には「すべてのファイルへのアクセス」の許可が必要です。タップで設定を開きます</string>
+    <string name="menu_sort_order">並び順</string>
+    <string name="sort_name">名前順</string>
+    <string name="sort_date">日付順</string>
+    <string name="sort_size">サイズ順</string>
+    <string name="menu_configured_first">設定済みを上に</string>
+    <string name="menu_show_system">システムアプリを表示</string>
+    <string name="row_rules_count">(ルール: %1$d 件)</string>
+    <string name="row_no_rules">(ルール未保存)</string>
+
+    <string name="card_rules">ルール (消す View のクラス名、1 行に 1 つ)</string>
+    <string name="card_capture">キャプチャ</string>
+    <string name="note_saved_rules">保存済みルール: %1$d 件 (Download/Pab/%2$s.txt)</string>
+    <string name="note_need_access">ルールの表示・編集には「すべてのファイルへのアクセス」の許可が必要です</string>
+    <string name="open_permission_settings">許可の設定を開く</string>
+    <string name="note_not_created">ルールファイルはまだ作られていません。対象アプリを 1 回開くと Download/Pab フォルダに作られるので、その後に編集できます</string>
+    <string name="save_rules">ルールを保存</string>
+    <string name="toast_saved">保存しました。次回、対象アプリを開いた時から有効です</string>
+    <string name="toast_save_failed">保存に失敗しました</string>
+    <string name="capture_start">キャプチャモード起動</string>
+    <string name="toast_recapture">次回、対象アプリを開くとキャプチャモードになります</string>
+    <string name="floating_start">フローティングモードで起動</string>
+    <string name="floating_started">%1$s をフローティングボタン付きで起動しました</string>
+    <string name="launch_failed">%1$s を起動できませんでした</string>
+</resources>

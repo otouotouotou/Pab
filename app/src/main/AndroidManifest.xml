@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 設定は Remote Preferences (LSPosed フレームワーク経由) で
+         受け渡すため、WRITE_SETTINGS は不要 (v0.1.1〜) -->
+
+    <!-- 端末内のアプリ一覧を取得するために必要 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <!-- 対象アプリの外部ストレージにあるルールファイル (実物) を
+         設定アプリから読み書きするために必要 (v0.4〜)。
+         許可はユーザーがシステム設定から行う (All Files Access) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <application
+        android:name=".PabApp"
+        android:theme="@style/Theme.Pab"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:description="@string/module_description"
+        android:supportsRtl="true">
+
+        <!-- Modern Xposed API (libxposed) ではモジュール宣言は
+             AndroidManifest ではなく META-INF/xposed/module.prop と
+             java_init.list で行うため、ここには書かない -->
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".AppSettingsActivity"
+            android:exported="false" />
+    </application>
+
+</manifest>
