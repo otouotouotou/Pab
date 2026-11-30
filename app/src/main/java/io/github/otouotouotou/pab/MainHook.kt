@@ -71,6 +71,19 @@ import java.util.concurrent.atomic.AtomicInteger
  * 除去モードの画面にキャプチャ開始ボタンが出る。スクロールした
  * 先の枠もその場でキャプチャできる。1 回限りで、画面が全部
  * 閉じたら終わる (普通の起動ではボタンは出ない)。
+ *
+ * v0.33 の変更:
+ *  - フローティングボタンの初期位置がナビバーと被って押しにくい
+ *    問題を修正 (外部フィードバック 2026-11-29)。下マージンに
+ *    ナビバーの高さ (インセット) を加える。
+ *  - キャプチャで追加するルールに、掴んだ View のサイズを記録
+ *    する (形式: クラス名@幅x高さ)。除去モードではクラス名と
+ *    サイズの両方が一致する View だけを消す。広告枠そのものが
+ *    android.widget.TextView のような汎用クラスのアプリでは、
+ *    クラス名だけのルールだとアプリ中の同名 View が全部消えて
+ *    しまうため (2026-11-30 実機報告)。サイズの無い従来形式の
+ *    ルールはクラス名のみで照合する (互換)。サイズ部分は編集
+ *    画面で消せばクラス名だけのルールに戻せる。
  */
 class MainHook : XposedModule() {
 
@@ -101,9 +114,16 @@ class MainHook : XposedModule() {
     @Volatile
     private var captureRequested = false
 
-    /** 保存済みルール (消す View クラス名)。空なら「ルール無し」= キャプチャモード */
+    /**
+     * 保存済みルール (1 件 = 「クラス名」または「クラス名@幅x高さ」)。
+     * 空なら「ルール無し」= キャプチャモード。サイズ付き形式は v0.33〜
+     */
     @Volatile
     private var ruleClasses: Set<String> = emptySet()
+
+    /** ruleClasses を分解した照合用ルール (state 読み込み時に作る) */
+    @Volatile
+    private var parsedRules: List<ParsedRule> = emptyList()
 
     /**
      * 起動時点でルールファイルが既に存在したか (v0.28〜)。
@@ -115,7 +135,10 @@ class MainHook : XposedModule() {
     @Volatile
     private var stateFileExisted = false
 
-    /** キャプチャ中に確定済みの選択クラス名 (Activity をまたいで共有する) */
+    /**
+     * キャプチャ中に確定済みの選択ルール (Activity をまたいで共有する)。
+     * 中身は ruleClasses と同じ形式 (クラス名、またはクラス名@幅x高さ)
+     */
     private val selectedClasses: MutableSet<String> =
         Collections.synchronizedSet(LinkedHashSet())
 
@@ -141,6 +164,14 @@ class MainHook : XposedModule() {
      */
     @Volatile
     private var lastShownClass: String? = null
+
+    /** 表示中の候補のサイズ (v0.33〜。ルールのサイズ部分になる) */
+    @Volatile
+    private var tentativeSize: Pair<Int, Int>? = null
+
+    /** 最後に表示した候補のサイズ (v0.33〜。一周直後の追加用) */
+    @Volatile
+    private var lastShownSize: Pair<Int, Int>? = null
 
     /** キャプチャ画面の上部に出す状態表示 (候補や選択中のクラス名など) */
     @Volatile
@@ -362,10 +393,30 @@ class MainHook : XposedModule() {
                 Gravity.BOTTOM or Gravity.END
             )
             lp.marginEnd = (16f * density).toInt()
-            lp.bottomMargin = (24f * density).toInt()
+            // ナビバーの高さ分を足す (v0.33)。固定値だけだと
+            // ナビバー表示時にボタンが被って押しにくくなる
+            lp.bottomMargin = (24f * density).toInt() + bottomInsetPx(decor)
             decor.addView(btn, lp)
             btn.bringToFront()
         }
+    }
+
+    /** ナビバーの高さ (フローティングボタンの初期位置用、v0.33) */
+    private fun bottomInsetPx(view: View): Int {
+        val insets = view.rootWindowInsets
+        if (insets != null) {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                return insets.getInsets(
+                    android.view.WindowInsets.Type.navigationBars()
+                ).bottom
+            }
+            @Suppress("DEPRECATION")
+            return insets.systemWindowInsetBottom
+        }
+        val resId = view.resources.getIdentifier(
+            "navigation_bar_height", "dimen", "android"
+        )
+        return if (resId > 0) view.resources.getDimensionPixelSize(resId) else 0
     }
 
     /** フローティングボタンを外す */
@@ -435,6 +486,7 @@ class MainHook : XposedModule() {
             0
         }
         ruleClasses = local.ruleClasses.toSet()
+        parsedRules = ruleClasses.map { parseRule(it) }
         stateFileExisted = HookState.lastSource == "download"
         if (remoteGen > local.generation) {
             appliedGeneration = remoteGen
@@ -456,14 +508,23 @@ class MainHook : XposedModule() {
         log(Log.INFO, TAG, "state loaded for $targetPackage: rule=${ruleClasses.size} class(es), source=${HookState.lastSource}, path=${HookState.lastPath}")
     }
 
-    /** 除去モード: ルールのクラス名に一致する View を枠ごと消す */
+    /**
+     * 除去モード: ルールに一致する View を枠ごと消す。
+     * サイズ付きルール (v0.33〜) はクラス名とサイズの両方が
+     * 一致した時だけ消す。サイズ無しルールはクラス名のみ。
+     */
     private fun applyRuleHiding(root: View) {
-        if (ruleClasses.isEmpty()) return
+        if (parsedRules.isEmpty()) return
         val matches = ArrayList<View>()
         collectViews(root) { view ->
-            if (view.visibility == View.VISIBLE && view.javaClass.name in ruleClasses) {
-                matches.add(view)
+            if (view.visibility != View.VISIBLE) return@collectViews
+            val name = view.javaClass.name
+            val hit = parsedRules.any { rule ->
+                rule.className == name &&
+                    (rule.width == null ||
+                        (view.width == rule.width && view.height == rule.height))
             }
+            if (hit) matches.add(view)
         }
         for (view in matches) hideWithParents(view)
         // Compose アプリでは枠の大きさを Compose 側が握っている
@@ -547,9 +608,18 @@ class MainHook : XposedModule() {
             captureOverlays.values.forEach { it.refreshStatus() }
             return
         }
-        synchronized(selectedClasses) { selectedClasses.add(name) }
+        // 掴んだサイズもルールに記録する (v0.33〜)。クラス名だけ
+        // では汎用クラスの枠を絞れないため。除去側はクラス名と
+        // サイズの両方で照合する
+        val size = if (tentativeClass != null) tentativeSize else lastShownSize
+        val rule = if (size != null) {
+            "$name@${size.first}x${size.second}"
+        } else {
+            name
+        }
+        synchronized(selectedClasses) { selectedClasses.add(rule) }
         val count = synchronized(selectedClasses) { selectedClasses.size }
-        captureStatus = "追加しました: $name (追加済み $count 件)"
+        captureStatus = "追加しました: $rule (追加済み $count 件)"
         log(Log.INFO, TAG, "capture add: $captureStatus")
         captureOverlays.values.forEach { it.refreshStatus() }
     }
@@ -693,10 +763,15 @@ class MainHook : XposedModule() {
             val snap = snapshot ?: emptyList()
             var tentativeRect: Rect? = null
             val tView = tentativeView?.get()
+            // 選択済みルールのクラス名部分 (サイズ付きルールは
+            // クラス名で代表させる。ハイライトは目安のため)
+            val selectedNames = synchronized(selectedClasses) {
+                selectedClasses.mapTo(HashSet()) { parseRule(it).className }
+            }
             for ((view, rect) in snap) {
                 if (view === this) continue
                 if (view === tView) tentativeRect = rect
-                if (selectedClasses.contains(view.javaClass.name)) {
+                if (selectedNames.contains(view.javaClass.name)) {
                     canvas.drawRect(rect, selectedFillPaint)
                     canvas.drawRect(rect, selectedBorderPaint)
                 } else {
@@ -813,6 +888,8 @@ class MainHook : XposedModule() {
                 val name = view.javaClass.name
                 tentativeClass = name
                 lastShownClass = name
+                tentativeSize = view.width to view.height
+                lastShownSize = tentativeSize
                 tentativeView = java.lang.ref.WeakReference(view)
                 val warn = if (name in GENERIC_CLASSES) " ※汎用クラス注意" else ""
                 captureStatus =
@@ -820,6 +897,7 @@ class MainHook : XposedModule() {
                         "[${view.width}x${view.height}] $name$warn / 音量上で追加"
             } else {
                 tentativeClass = null
+                tentativeSize = null
                 tentativeView = null
                 captureStatus =
                     "候補を一周 (最後: ${lastShownClass ?: "-"}) " +
@@ -912,6 +990,13 @@ class MainHook : XposedModule() {
         return prefs
     }
 
+    /** 分解済みルール (v0.33〜)。width/height が null ならクラス名のみで照合 */
+    data class ParsedRule(
+        val className: String,
+        val width: Int?,
+        val height: Int?
+    )
+
     companion object {
         private const val TAG = "Pab"
         private const val OWN_PACKAGE = "io.github.otouotouotou.pab"
@@ -924,6 +1009,29 @@ class MainHook : XposedModule() {
         /** Compose の埋め込み AndroidView 専用コンテナ */
         private const val COMPOSE_VIEWS_HANDLER =
             "androidx.compose.ui.platform.AndroidViewsHandler"
+
+        /** ルールのサイズ部分 (「1200x150」形式) */
+        private val SIZE_REGEX = Regex("""(\d+)x(\d+)""")
+
+        /**
+         * ルール文字列を分解する (v0.33〜)。
+         * 「クラス名@幅x高さ」ならサイズ付き、それ以外は
+         * クラス名のみのルールとして扱う (従来形式との互換)。
+         */
+        fun parseRule(rule: String): ParsedRule {
+            val at = rule.lastIndexOf('@')
+            if (at > 0) {
+                val m = SIZE_REGEX.matchEntire(rule.substring(at + 1))
+                if (m != null) {
+                    return ParsedRule(
+                        rule.substring(0, at),
+                        m.groupValues[1].toIntOrNull(),
+                        m.groupValues[2].toIntOrNull()
+                    )
+                }
+            }
+            return ParsedRule(rule, null, null)
+        }
 
         /**
          * 汎用クラスの一例。ルールにすると対象アプリの同名クラスが

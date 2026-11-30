@@ -36,10 +36,10 @@ Kotlin + Modern Xposed API (libxposed) 102.
      tapped.
    - Volume Up adds the candidate shown (one per press).
    - Volume Down saves and exits.
-4. From the next launch, views of the saved classes are hidden
-   together with their frames.
+4. From the next launch, views matching the saved rules are
+   hidden together with their frames.
 5. Open the Pab app and only the scoped apps are listed. Tap an
-   app to edit its rules (one class name per line) or use
+   app to edit its rules (one rule per line) or use
    "Start capture mode". Existing rules are kept, and start out
    selected in capture mode.
 
@@ -58,6 +58,11 @@ normally from then on (no capture, nothing hidden).
 
 - Rules live in `Download/Pab/<package>.txt`. The file is created
   by the hook inside the target app; the Pab app only edits it.
+- A rule saved in capture mode also holds the view's size, after
+  the class name (e.g. `android.widget.TextView@1200x150`). Only
+  views of that size are hidden, so other views with the same
+  class name stay. A rule without a size matches by class name
+  alone.
 - In apps built with Jetpack Compose and similar, an empty space
   may remain where a frame was (the layout is controlled by the
   app itself).
@@ -116,9 +121,9 @@ Pab が「広告かどうか」を判断しません。
    - タップした場所の候補がタップのたびに切り替わります。
    - 音量上で、表示中の候補を 1 件追加します。
    - 音量下で保存して終了します。
-4. 次回起動から、保存したクラス名の View が枠ごと消えます。
+4. 次回起動から、保存したルールに合う View が枠ごと消えます。
 5. Pab アプリを開くとスコープ内のアプリだけが並びます。
-   アプリをタップするとルールの編集 (クラス名を 1 行に 1 つ) や、
+   アプリをタップするとルールの編集（1 行に 1 ルール）や、
    「キャプチャモード起動」ができます。既存のルールは消えず、
    キャプチャでは最初から選択済みになります。
 
@@ -138,6 +143,10 @@ Pab が「広告かどうか」を判断しません。
 - ルールは `Download/Pab/<パッケージ名>.txt` にあります。
   ファイルを作るのは対象アプリ内のフックで、Pab アプリは
   編集だけを行います。
+- キャプチャで保存したルールには、クラス名の後ろに View の
+  サイズが付きます（例: `android.widget.TextView@1200x150`）。
+  消えるのはそのサイズの View だけで、同じクラス名の他の表示は
+  消えません。サイズの無いルールはクラス名だけで判定します。
 - Jetpack Compose 製のアプリなどでは、枠のあった場所に空白が
   残ることがあります (レイアウトをアプリ側が握っているためです)。
 - コンテンツ本体と同じ View の中に描かれる枠 (アプリの
