@@ -40,7 +40,7 @@ Kotlin + Modern Xposed API (libxposed) 102.
    hidden together with their frames.
 5. Open the Pab app and only the scoped apps are listed. Tap an
    app to edit its rules (one rule per line) or use
-   "Start capture mode". Existing rules are kept, and start out
+   "Launch in capture mode". Existing rules are kept, and start out
    selected in capture mode.
 
 Frames that only appear further down a scroll can also be
@@ -63,12 +63,20 @@ normally from then on (no capture, nothing hidden).
   views of that size are hidden, so other views with the same
   class name stay. A rule without a size matches by class name
   alone.
-- In apps built with Jetpack Compose and similar, an empty space
-  may remain where a frame was (the layout is controlled by the
-  app itself).
-- Frames drawn inside the same view as the content itself —
-  for example ads inserted into an app's own content data —
-  cannot be separated from the content and are out of scope.
+- Apps that crash on launch just by being in the scope (PairIP
+  detection) — that can't be fixed from the module side.
+- Screens built with Jetpack Compose — everything is drawn
+  inside one AndroidComposeView, so there are no separate views
+  to hide. An ad embedded in Compose via AndroidView can still
+  be hidden, but the empty space stays, because Compose owns
+  the layout.
+- Frames drawn inside the same view as the content itself, or
+  into the background — they can't be separated from the content.
+- Hiding a frame can shift the layout. That depends on how the
+  app is built.
+- If the target app is already running (a resident app, for
+  example), launching it may not pick up the new mode. Force-stop
+  the app first, then press the launch button.
 
 ## Disclaimer
 
@@ -124,7 +132,7 @@ Pab が「広告かどうか」を判断しません。
 4. 次回起動から、保存したルールに合う View が枠ごと消えます。
 5. Pab アプリを開くとスコープ内のアプリだけが並びます。
    アプリをタップするとルールの編集（1 行に 1 ルール）や、
-   「キャプチャモード起動」ができます。既存のルールは消えず、
+   「キャプチャモードで起動」ができます。既存のルールは消えず、
    キャプチャでは最初から選択済みになります。
 
 スクロールした先にだけ出てくる枠は、その場でキャプチャする
@@ -147,11 +155,20 @@ Pab が「広告かどうか」を判断しません。
   サイズが付きます（例: `android.widget.TextView@1200x150`）。
   消えるのはそのサイズの View だけで、同じクラス名の他の表示は
   消えません。サイズの無いルールはクラス名だけで判定します。
-- Jetpack Compose 製のアプリなどでは、枠のあった場所に空白が
-  残ることがあります (レイアウトをアプリ側が握っているためです)。
-- コンテンツ本体と同じ View の中に描かれる枠 (アプリの
-  コンテンツデータに広告が差し込まれている場合など) は、
-  本体と切り分けられないため対象外です。
+- スコープに入れて起動した瞬間に落ちるアプリ (PairIP の検知
+  によるもの) は対応できません。
+- Compose は AndroidComposeView に全ての要素が配置されている
+  ので対応できません。ただし Compose の中に AndroidView で埋め込まれた
+  広告 (View 製) は消せますが、箱の場所と大きさは Compose 側の
+  レイアウトが握っているため空白は残ります。
+- コンテンツ本体と同じ View の中に描かれる枠や、下地に描き
+  込まれた枠は、本体と切り分けられないため対象外です。
+- 枠を消すとレイアウトが崩れることがあります (アプリ側の
+  レイアウト次第です)。
+- 対象アプリがすでに起動している場合 (常駐型など) は、起動して
+  も状態を読み直さないためモードが切り替わらないことがあります。
+  その場合は対象アプリを強制終了してから起動ボタンを押して
+  ください。
 
 ## 免責事項
 
