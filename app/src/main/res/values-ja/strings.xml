@@ -24,7 +24,8 @@
     <string name="save_rules">ルールを保存</string>
     <string name="toast_saved">保存しました。次回、対象アプリを開いた時から有効です</string>
     <string name="toast_save_failed">保存に失敗しました</string>
-    <string name="capture_start">キャプチャモード起動</string>
+    <string name="capture_start">キャプチャモードで起動</string>
+    <string name="capture_started">%1$s をキャプチャモードで起動しました</string>
     <string name="toast_recapture">次回、対象アプリを開くとキャプチャモードになります</string>
     <string name="floating_start">フローティングモードで起動</string>
     <string name="floating_started">%1$s をフローティングボタン付きで起動しました</string>

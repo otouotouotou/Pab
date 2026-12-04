@@ -141,17 +141,29 @@ class AppSettingsActivity : Activity() {
         captureCard.addView(Button(this).apply {
             text = getString(R.string.capture_start)
             setOnClickListener {
-                // キャプチャモード起動の合図 (世代を進める) だけ。
+                // キャプチャモード起動の合図 (世代を進める)。
                 // ルールは消さない: 既存ルールはキャプチャ側で
                 // 「選択済み」として引き継がれる (v0.26〜)
                 ConfigStore.bumpRecapture(this@AppSettingsActivity, targetPackage)
                 RemoteConfig.syncFromLocal(this@AppSettingsActivity)
-                Toast.makeText(
-                    this@AppSettingsActivity,
-                    getString(R.string.toast_recapture),
-                    Toast.LENGTH_SHORT
-                ).show()
-                // 設定画面は閉じる (対象アプリを開きに行けるように)
+                // フローティングモードで起動と同じく、対象アプリを
+                // そのまま起動する (v0.34〜)。起動 Intent が取れない
+                // アプリでは従来どおり「次回開いた時にキャプチャ」に倒す
+                val launch = packageManager.getLaunchIntentForPackage(targetPackage)
+                if (launch == null) {
+                    Toast.makeText(
+                        this@AppSettingsActivity,
+                        getString(R.string.toast_recapture),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    startActivity(launch)
+                    Toast.makeText(
+                        this@AppSettingsActivity,
+                        getString(R.string.capture_started, label),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
                 finish()
             }
         })

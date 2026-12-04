@@ -24,7 +24,8 @@
     <string name="save_rules">Save rules</string>
     <string name="toast_saved">Saved. Takes effect the next time the target app opens</string>
     <string name="toast_save_failed">Failed to save</string>
-    <string name="capture_start">Start capture mode</string>
+    <string name="capture_start">Launch in capture mode</string>
+    <string name="capture_started">Launched %1$s in capture mode</string>
     <string name="toast_recapture">The target app will open in capture mode next time</string>
     <string name="floating_start">Launch with floating button</string>
     <string name="floating_started">Launched %1$s with a floating capture button</string>
