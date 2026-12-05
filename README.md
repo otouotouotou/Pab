@@ -1,5 +1,7 @@
 # Pab
 
+[English](#pab) | [日本語](#pab-1)
+
 Peek a boo
 
 An LSPosed module that hides selected views in an app, together
@@ -17,6 +19,8 @@ frame comes from MinMinGuard, and picking elements on screen
 comes from uBlock Origin's Element Picker. The code is an
 original implementation.
 Kotlin + Modern Xposed API (libxposed) 102.
+
+XDA thread: https://xdaforums.com/t/module-lsposed-pab-hide-the-frames-you-choose.4810865/
 
 ## Requirements
 
@@ -111,6 +115,8 @@ Pab が「広告かどうか」を判断しません。
 開発発想元は 2 つです。View を枠ごと消すのは MinMinGuard、
 画面上で要素を選ぶのは uBlock Origin の要素ピッカーです。
 コードは自前実装です。Kotlin + Modern Xposed API (libxposed) 102。
+
+XDA スレッド: https://xdaforums.com/t/module-lsposed-pab-hide-the-frames-you-choose.4810865/
 
 ## 前提
 
