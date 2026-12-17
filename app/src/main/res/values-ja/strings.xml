@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pab</string>
-    <string name="module_description">Peek a boo - 選んだアプリの枠を消す</string>
+    <string name="module_description">Pab - Peek a boo</string>
 
     <string name="main_description">LSPosed のスコープに入れたアプリが対象です。ルールが無いアプリはキャプチャモードで開きます。行をタップするとルールを編集できます</string>
     <string name="search_hint">アプリを検索</string>
@@ -30,4 +30,7 @@
     <string name="floating_start">フローティングモードで起動</string>
     <string name="floating_started">%1$s をフローティングボタン付きで起動しました</string>
     <string name="launch_failed">%1$s を起動できませんでした</string>
+    <string name="card_hide_style">隠し方</string>
+    <string name="setting_alpha_hide">透明化</string>
+    <string name="note_alpha_hide">枠を消すとレイアウトが崩れる時は、場所を残して見た目だけ消します。次回、対象アプリを開いた時から有効です</string>
 </resources>

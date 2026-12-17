@@ -512,6 +512,7 @@ class MainHook : XposedModule() {
      * 除去モード: ルールに一致する View を枠ごと消す。
      * サイズ付きルール (v0.33〜) はクラス名とサイズの両方が
      * 一致した時だけ消す。サイズ無しルールはクラス名のみ。
+     * サイズの「*」とクラス名末尾の「*」(前方一致) は v0.35〜。
      */
     private fun applyRuleHiding(root: View) {
         if (parsedRules.isEmpty()) return
@@ -520,9 +521,9 @@ class MainHook : XposedModule() {
             if (view.visibility != View.VISIBLE) return@collectViews
             val name = view.javaClass.name
             val hit = parsedRules.any { rule ->
-                rule.className == name &&
-                    (rule.width == null ||
-                        (view.width == rule.width && view.height == rule.height))
+                classNameMatches(rule.className, name) &&
+                    (rule.width == null || view.width == rule.width) &&
+                    (rule.height == null || view.height == rule.height)
             }
             if (hit) matches.add(view)
         }
@@ -548,6 +549,12 @@ class MainHook : XposedModule() {
      *  - 画面面積の 85% 以上を占める親 (全画面コンテナは広告枠ではない)
      */
     private fun hideWithParents(view: View) {
+        // 透明化モードではスペースを潰さないので、親を連鎖で
+        // 消す意味がない。本体だけ透明化して終わる
+        if (alphaHideEnabled()) {
+            hideViewNow(view)
+            return
+        }
         hideViewNow(view)
         val root = view.rootView
         val rootArea = root.width.toLong() * root.height.toLong()
@@ -589,6 +596,14 @@ class MainHook : XposedModule() {
             for (i in 0 until root.childCount) {
                 collectViews(root.getChildAt(i), visitor)
             }
+        }
+    }
+
+    /** 透明化した枠とその子孫全部のタッチ・フォーカスを切る */
+    private fun disableTouchTree(root: View) {
+        collectViews(root) { view ->
+            view.isClickable = false
+            view.isFocusable = false
         }
     }
 
@@ -958,9 +973,36 @@ class MainHook : XposedModule() {
         }
     }
 
+    /** 透明化で隠すスイッチがこのアプリで ON か。Remote Preferences から読む */
+    private fun alphaHideEnabled(): Boolean {
+        return try {
+            remotePrefs()?.getInt(ConfigStore.alphaHideKey(targetPackage), 0) == 1
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
     /** View を枠ごと消す実処理 (メインスレッドで呼ぶこと) */
     private fun hideViewNow(view: View) {
         try {
+            if (alphaHideEnabled()) {
+                // 透明化モード: 高さも visibility も触らず、alpha = 0
+                // だけで隠す。枠の場所が残るのでレイアウトは崩れない。
+                // 見えない枠がタッチを受け続けないよう、対象 View と
+                // その子孫全部の clickable / focusable を切る
+                // (子 View だけ切らないと、中のボタンが見えないまま
+                // 押せてしまう。PabVerify で実機確認済み)
+                val firstTime = view.alpha != 0f
+                view.alpha = 0f
+                disableTouchTree(view)
+                if (firstTime) {
+                    val n = hiddenViewCount.incrementAndGet()
+                    if (n <= LOG_LIMIT) {
+                        log(Log.INFO, TAG, "alpha-hid view in $targetPackage (#$n): ${view.javaClass.name}")
+                    }
+                }
+                return
+            }
             if (view.visibility == View.GONE) return
             view.visibility = View.GONE
             val lp = view.layoutParams
@@ -1010,13 +1052,19 @@ class MainHook : XposedModule() {
         private const val COMPOSE_VIEWS_HANDLER =
             "androidx.compose.ui.platform.AndroidViewsHandler"
 
-        /** ルールのサイズ部分 (「1200x150」形式) */
-        private val SIZE_REGEX = Regex("""(\d+)x(\d+)""")
+        /**
+         * ルールのサイズ部分 (「1200x150」形式)。
+         * 幅・高さのどちらか (または両方) は「*」で任意にできる
+         * (v0.35〜)。例: 「p.znw0@1104x*」は幅 1104 で高さ不問。
+         * 同じクラスで高さだけ違う枠を 1 行でまとめるためのもの。
+         */
+        private val SIZE_REGEX = Regex("""(\d+|\*)x(\d+|\*)""")
 
         /**
          * ルール文字列を分解する (v0.33〜)。
          * 「クラス名@幅x高さ」ならサイズ付き、それ以外は
          * クラス名のみのルールとして扱う (従来形式との互換)。
+         * 「*」の側は null になり、照合ではその寸法を見ない。
          */
         fun parseRule(rule: String): ParsedRule {
             val at = rule.lastIndexOf('@')
@@ -1031,6 +1079,28 @@ class MainHook : XposedModule() {
                 }
             }
             return ParsedRule(rule, null, null)
+        }
+
+        /**
+         * クラス名の照合 (v0.35〜)。
+         * - 末尾が「*」: 前方一致 (「p.znw*」は p.znw0 にも p.znw1 にも当たる)
+         * - 先頭が「*」: 後方一致 (「*.znw0」は p.znw0 にも q.znw0 にも当たる)
+         * - 両端が「*」: 部分一致
+         * 難読化名の一部だけ変わる更新に追随するためのもの。
+         * それ以外は完全一致。
+         */
+        fun classNameMatches(ruleClassName: String, viewClassName: String): Boolean {
+            val prefixWildcard = ruleClassName.startsWith("*")
+            val suffixWildcard = ruleClassName.endsWith("*") && ruleClassName.length > 1
+            val core = ruleClassName
+                .removePrefix("*")
+                .removeSuffix("*")
+            return when {
+                prefixWildcard && suffixWildcard -> viewClassName.contains(core)
+                prefixWildcard -> viewClassName.endsWith(core)
+                suffixWildcard -> viewClassName.startsWith(core)
+                else -> ruleClassName == viewClassName
+            }
         }
 
         /**

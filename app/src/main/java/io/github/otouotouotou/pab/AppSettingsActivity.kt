@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -194,6 +195,26 @@ class AppSettingsActivity : Activity() {
             }
         })
         root.addView(captureCard)
+
+        // 透明化で隠す (v0.35〜): ON の間、このアプリの枠は
+        // GONE + 高さ 0 ではなく alpha = 0 で隠れる。枠を消すと
+        // レイアウトが崩れるアプリ向けの逃げ道で、場所は残る。
+        // 切り替えたら Remote Preferences へ同期する
+        val hideStyleCard = Ui.card(this, getString(R.string.card_hide_style))
+        hideStyleCard.addView(CheckBox(this).apply {
+            text = getString(R.string.setting_alpha_hide)
+            isChecked = ConfigStore.alphaHide(this@AppSettingsActivity, targetPackage)
+            setOnCheckedChangeListener { _, checked ->
+                ConfigStore.setAlphaHide(this@AppSettingsActivity, targetPackage, checked)
+                RemoteConfig.syncFromLocal(this@AppSettingsActivity)
+            }
+        })
+        hideStyleCard.addView(TextView(this).apply {
+            text = getString(R.string.note_alpha_hide)
+            textSize = 12f
+            setTextColor(Ui.subText(this@AppSettingsActivity))
+        })
+        root.addView(hideStyleCard)
 
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Ui.bg(this@AppSettingsActivity))

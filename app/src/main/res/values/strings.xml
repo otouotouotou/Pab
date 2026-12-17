@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pab</string>
-    <string name="module_description">Peek a boo - hides frames in the apps you choose</string>
+    <string name="module_description">Pab - Peek a boo</string>
 
     <string name="main_description">Apps in the LSPosed scope are the targets. Apps without rules open in capture mode. Tap a row to edit its rules</string>
     <string name="search_hint">Search apps</string>
@@ -30,4 +30,7 @@
     <string name="floating_start">Launch with floating button</string>
     <string name="floating_started">Launched %1$s with a floating capture button</string>
     <string name="launch_failed">Could not launch %1$s</string>
+    <string name="card_hide_style">How to hide</string>
+    <string name="setting_alpha_hide">Make transparent</string>
+    <string name="note_alpha_hide">When hiding a frame breaks the layout, this keeps the space and only makes the frame invisible. Takes effect the next time the target app opens</string>
 </resources>

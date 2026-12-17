@@ -40,6 +40,14 @@ object ConfigStore {
      */
     const val FLOAT_EXTRA = "io.github.otouotouotou.pab.FLOAT_BUTTON"
 
+    /**
+     * 透明化で隠すスイッチ (v0.35〜): 1 の間、そのアプリの枠は
+     * GONE + 高さ 0 ではなく alpha = 0 で隠す。枠を消すと
+     * レイアウトが崩れるアプリで、場所を残して見た目だけ消す
+     * ための逃げ道。代償として枠のスペースは残る。アプリ別設定。
+     */
+    fun alphaHideKey(packageName: String) = "alpha_hide|$packageName"
+
     private const val PREFS_NAME = "afr_config"
 
     fun recaptureKey(packageName: String) = "recapture|$packageName"
@@ -57,5 +65,15 @@ object ConfigStore {
             .putInt(recaptureKey(packageName), next)
             .apply()
         return next
+    }
+
+    /** 透明化で隠すスイッチの読み書き。アプリ別、値は Int で Remote Preferences へ同期される */
+    fun alphaHide(context: Context, packageName: String): Boolean =
+        localPrefs(context).getInt(alphaHideKey(packageName), 0) == 1
+
+    fun setAlphaHide(context: Context, packageName: String, on: Boolean) {
+        localPrefs(context).edit()
+            .putInt(alphaHideKey(packageName), if (on) 1 else 0)
+            .apply()
     }
 }

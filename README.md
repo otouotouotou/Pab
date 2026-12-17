@@ -66,7 +66,13 @@ normally from then on (no capture, nothing hidden).
   the class name (e.g. `android.widget.TextView@1200x150`). Only
   views of that size are hidden, so other views with the same
   class name stay. A rule without a size matches by class name
-  alone.
+  alone. Either side of the size can be `*` for "any" (e.g.
+  `p.znw0@1104x*` matches width 1104 with any height), so
+  frames of the same class with different heights fit in one
+  rule. A class name ending in `*` matches by prefix (e.g.
+  `p.znw*` matches `p.znw0` and `p.znw1`), one starting with
+  `*` matches by suffix (e.g. `*.znw0`), and `*` on both ends
+  matches anywhere in the name.
 - Apps that crash on launch just by being in the scope (PairIP
   detection) — that can't be fixed from the module side.
 - Screens built with Jetpack Compose — everything is drawn
@@ -77,7 +83,10 @@ normally from then on (no capture, nothing hidden).
 - Frames drawn inside the same view as the content itself, or
   into the background — they can't be separated from the content.
 - Hiding a frame can shift the layout. That depends on how the
-  app is built.
+  app is built. When hiding a frame breaks the layout, turn on
+  "Make transparent" in that app's settings — the
+  space stays and only the frame becomes invisible, so the
+  layout is kept.
 - If the target app is already running (a resident app, for
   example), launching it may not pick up the new mode. Force-stop
   the app first, then press the launch button.
@@ -161,6 +170,12 @@ XDA スレッド: https://xdaforums.com/t/module-lsposed-pab-hide-the-frames-you
   サイズが付きます（例: `android.widget.TextView@1200x150`）。
   消えるのはそのサイズの View だけで、同じクラス名の他の表示は
   消えません。サイズの無いルールはクラス名だけで判定します。
+  サイズの幅・高さはどちらか（または両方）を `*` にすると
+  任意になります（例: `p.znw0@1104x*` は幅 1104 で高さ不問）。
+  同じクラスで高さだけ違う枠を 1 行にまとめられます。
+  クラス名の末尾を `*` にすると前方一致、先頭を `*` にすると
+  後方一致、両端を `*` にすると部分一致になります
+  （例: `p.znw*`、`*.znw0`）。
 - スコープに入れて起動した瞬間に落ちるアプリ (PairIP の検知
   によるもの) は対応できません。
 - Compose は AndroidComposeView に全ての要素が配置されている
@@ -170,7 +185,9 @@ XDA スレッド: https://xdaforums.com/t/module-lsposed-pab-hide-the-frames-you
 - コンテンツ本体と同じ View の中に描かれる枠や、下地に描き
   込まれた枠は、本体と切り分けられないため対象外です。
 - 枠を消すとレイアウトが崩れることがあります (アプリ側の
-  レイアウト次第です)。
+  レイアウト次第です)。枠を消すとレイアウトが崩れる時は、
+  そのアプリの設定で「透明化」を ON にしてください。
+  透明化でレイアウトを維持します。
 - 対象アプリがすでに起動している場合 (常駐型など) は、起動して
   も状態を読み直さないためモードが切り替わらないことがあります。
   その場合は対象アプリを強制終了してから起動ボタンを押して
