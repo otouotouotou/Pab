@@ -32,5 +32,5 @@
     <string name="launch_failed">%1$s を起動できませんでした</string>
     <string name="card_hide_style">隠し方</string>
     <string name="setting_alpha_hide">透明化</string>
-    <string name="note_alpha_hide">枠を消すとレイアウトが崩れる時は、場所を残して見た目だけ消します。次回、対象アプリを開いた時から有効です</string>
+    <string name="note_alpha_hide">枠を消すとレイアウトが崩れる時は、場所を残して見た目だけ消します。ONにすると ~ は無効になり、選択クラス全てが透明化されます</string>
 </resources>

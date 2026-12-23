@@ -32,5 +32,5 @@
     <string name="launch_failed">Could not launch %1$s</string>
     <string name="card_hide_style">How to hide</string>
     <string name="setting_alpha_hide">Make transparent</string>
-    <string name="note_alpha_hide">When hiding a frame breaks the layout, this keeps the space and only makes the frame invisible. Takes effect the next time the target app opens</string>
+    <string name="note_alpha_hide">When hiding a frame breaks the layout, this keeps the space and only makes the frame invisible. When ON, ~ is ignored and all selected classes are made transparent</string>
 </resources>

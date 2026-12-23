@@ -72,7 +72,12 @@ normally from then on (no capture, nothing hidden).
   rule. A class name ending in `*` matches by prefix (e.g.
   `p.znw*` matches `p.znw0` and `p.znw1`), one starting with
   `*` matches by suffix (e.g. `*.znw0`), and `*` on both ends
-  matches anywhere in the name.
+  matches anywhere in the name. A rule ending in `~` (e.g.
+  `com.example.AdView@1104x*~`) makes only that frame
+  transparent instead of removing it, so transparent frames
+  and removed frames can mix in one app. With "Make
+  transparent" turned on for the app, every rule is
+  transparent.
 - Apps that crash on launch just by being in the scope (PairIP
   detection) — that can't be fixed from the module side.
 - Screens built with Jetpack Compose — everything is drawn
@@ -175,7 +180,10 @@ XDA スレッド: https://xdaforums.com/t/module-lsposed-pab-hide-the-frames-you
   同じクラスで高さだけ違う枠を 1 行にまとめられます。
   クラス名の末尾を `*` にすると前方一致、先頭を `*` にすると
   後方一致、両端を `*` にすると部分一致になります
-  （例: `p.znw*`、`*.znw0`）。
+  （例: `p.znw*`、`*.znw0`）。ルール行末に `~` を付けると
+  （例: `com.example.AdView@1104x*~`）、その枠だけ透明化に
+  なり、枠消しと混在できます。アプリ設定の「透明化」が
+  ON の時は全部透明化になります。
 - スコープに入れて起動した瞬間に落ちるアプリ (PairIP の検知
   によるもの) は対応できません。
 - Compose は AndroidComposeView に全ての要素が配置されている

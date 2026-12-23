@@ -516,18 +516,30 @@ class MainHook : XposedModule() {
      */
     private fun applyRuleHiding(root: View) {
         if (parsedRules.isEmpty()) return
-        val matches = ArrayList<View>()
+        // View ごとに「透明化で消すか」を決める。アプリ単位
+        // スイッチ ON なら全部透明化。OFF の時は行末「~」の
+        // ルールだけ透明化し、印なしは枠消し (混在、v0.36〜)。
+        // 同じ View に両方当たったら透明化優先
+        // (レイアウトを壊さない側)
+        val appAlpha = alphaHideEnabled()
+        val matches = ArrayList<Pair<View, Boolean>>()
         collectViews(root) { view ->
             if (view.visibility != View.VISIBLE) return@collectViews
             val name = view.javaClass.name
-            val hit = parsedRules.any { rule ->
-                classNameMatches(rule.className, name) &&
+            var hit = false
+            var alpha = appAlpha
+            for (rule in parsedRules) {
+                if (classNameMatches(rule.className, name) &&
                     (rule.width == null || view.width == rule.width) &&
                     (rule.height == null || view.height == rule.height)
+                ) {
+                    hit = true
+                    if (rule.alphaHide) alpha = true
+                }
             }
-            if (hit) matches.add(view)
+            if (hit) matches.add(view to alpha)
         }
-        for (view in matches) hideWithParents(view)
+        for ((view, alpha) in matches) hideWithParents(view, alpha)
         // Compose アプリでは枠の大きさを Compose 側が握っている
         // ため、消した後にレイアウトをやり直させないと空白の枠が
         // 残ることがある (v0.18)
@@ -548,14 +560,16 @@ class MainHook : XposedModule() {
      *  - DecorView 本体と、その直下のルートレイアウト
      *  - 画面面積の 85% 以上を占める親 (全画面コンテナは広告枠ではない)
      */
-    private fun hideWithParents(view: View) {
-        // 透明化モードではスペースを潰さないので、親を連鎖で
-        // 消す意味がない。本体だけ透明化して終わる
-        if (alphaHideEnabled()) {
-            hideViewNow(view)
+    private fun hideWithParents(view: View, alphaHide: Boolean) {
+        // 透明化ではスペースを潰さないので、親を連鎖で
+        // 消す意味がない。本体だけ透明化して終わる。
+        // 透明化した枠は表示中扱いのまま残るので、別の枠消しの
+        // 親連鎖はそこで自然に止まる
+        if (alphaHide) {
+            hideViewNow(view, alphaHide = true)
             return
         }
-        hideViewNow(view)
+        hideViewNow(view, alphaHide = false)
         val root = view.rootView
         val rootArea = root.width.toLong() * root.height.toLong()
         var current: View = view
@@ -584,7 +598,7 @@ class MainHook : XposedModule() {
                     child.width > 0 && child.height > 0
             }
             if (hasVisibleSibling) break
-            hideViewNow(parent)
+            hideViewNow(parent, alphaHide = false)
             current = parent
         }
     }
@@ -983,9 +997,9 @@ class MainHook : XposedModule() {
     }
 
     /** View を枠ごと消す実処理 (メインスレッドで呼ぶこと) */
-    private fun hideViewNow(view: View) {
+    private fun hideViewNow(view: View, alphaHide: Boolean) {
         try {
-            if (alphaHideEnabled()) {
+            if (alphaHide) {
                 // 透明化モード: 高さも visibility も触らず、alpha = 0
                 // だけで隠す。枠の場所が残るのでレイアウトは崩れない。
                 // 見えない枠がタッチを受け続けないよう、対象 View と
@@ -1032,11 +1046,15 @@ class MainHook : XposedModule() {
         return prefs
     }
 
-    /** 分解済みルール (v0.33〜)。width/height が null ならクラス名のみで照合 */
+    /**
+     * 分解済みルール (v0.33〜)。width/height が null なら
+     * クラス名のみで照合。alphaHide は行末「~」の印 (v0.36〜)
+     */
     data class ParsedRule(
         val className: String,
         val width: Int?,
-        val height: Int?
+        val height: Int?,
+        val alphaHide: Boolean = false
     )
 
     companion object {
@@ -1065,20 +1083,26 @@ class MainHook : XposedModule() {
          * 「クラス名@幅x高さ」ならサイズ付き、それ以外は
          * クラス名のみのルールとして扱う (従来形式との互換)。
          * 「*」の側は null になり、照合ではその寸法を見ない。
+         * 行末の「~」は透明化の印 (v0.36〜)。クラス名にも
+         * サイズ指定にも現れない文字なので、末尾判定だけで
+         * 既存ルールと衝突しない。例: 「com.example.AdView@1104x*~」
          */
         fun parseRule(rule: String): ParsedRule {
-            val at = rule.lastIndexOf('@')
+            val alphaHide = rule.endsWith("~")
+            val body = if (alphaHide) rule.dropLast(1) else rule
+            val at = body.lastIndexOf('@')
             if (at > 0) {
-                val m = SIZE_REGEX.matchEntire(rule.substring(at + 1))
+                val m = SIZE_REGEX.matchEntire(body.substring(at + 1))
                 if (m != null) {
                     return ParsedRule(
-                        rule.substring(0, at),
+                        body.substring(0, at),
                         m.groupValues[1].toIntOrNull(),
-                        m.groupValues[2].toIntOrNull()
+                        m.groupValues[2].toIntOrNull(),
+                        alphaHide
                     )
                 }
             }
-            return ParsedRule(rule, null, null)
+            return ParsedRule(body, null, null, alphaHide)
         }
 
         /**
