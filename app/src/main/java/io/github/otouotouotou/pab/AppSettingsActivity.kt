@@ -11,6 +11,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 
@@ -32,6 +33,7 @@ class AppSettingsActivity : Activity() {
     private lateinit var ruleEdit: EditText
     private lateinit var noteView: TextView
     private var loadedGeneration: Int = 0
+    private var loadedReftime: Int = -1
 
     /** 最後にファイルから読み込んだ (または保存した) ルール本文。
      *  画面復帰時の再読み込みで、ユーザーの未保存編集と区別する */
@@ -102,6 +104,7 @@ class AppSettingsActivity : Activity() {
         when {
             loaded != null -> {
                 loadedGeneration = loaded.generation
+                loadedReftime = loaded.reftime
                 loadedText = loaded.classNames.joinToString("\n")
                 ruleEdit.setText(loadedText)
                 noteView.text = getString(
@@ -127,7 +130,9 @@ class AppSettingsActivity : Activity() {
         saveButton.setOnClickListener {
             val classNames = ruleEdit.text.toString()
                 .lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            val ok = RuleAccess.save(this, targetPackage, loadedGeneration, classNames)
+            val ok = RuleAccess.save(
+                this, targetPackage, loadedGeneration, classNames, loadedReftime
+            )
             if (ok) loadedText = classNames.joinToString("\n")
             Toast.makeText(
                 this,
@@ -216,6 +221,61 @@ class AppSettingsActivity : Activity() {
         })
         root.addView(hideStyleCard)
 
+        // 描画時再判定の間引き (v0.36.6〜、保存先は v0.36.8〜
+        // ルール txt の reftime= 行): 0〜500ms、既定 300ms。
+        // スライダーは 50ms 刻み。0 は間引きなし。
+        // ルールファイルが無いアプリでは保存先が無いため無効
+        val throttleCard = Ui.card(this, getString(R.string.card_draw_throttle))
+        val throttleValue = TextView(this).apply {
+            textSize = 14f
+        }
+        fun showThrottle(ms: Int) {
+            throttleValue.text = getString(R.string.draw_throttle_value, ms)
+        }
+        val initialThrottle = if (loadedReftime >= 0) {
+            loadedReftime.coerceIn(0, ConfigStore.DRAW_THROTTLE_MAX)
+        } else {
+            ConfigStore.DRAW_THROTTLE_DEFAULT
+        }
+        showThrottle(initialThrottle)
+        throttleCard.addView(throttleValue)
+        throttleCard.addView(SeekBar(this).apply {
+            max = ConfigStore.DRAW_THROTTLE_MAX / 50
+            progress = initialThrottle / 50
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
+                ) {
+                    val ms = progress * 50
+                    showThrottle(ms)
+                    if (fromUser) {
+                        loadedReftime = ms
+                        val current = RuleAccess.load(
+                            this@AppSettingsActivity, targetPackage
+                        )
+                        if (current != null) {
+                            RuleAccess.save(
+                                this@AppSettingsActivity,
+                                targetPackage,
+                                current.generation,
+                                current.classNames,
+                                ms
+                            )
+                        }
+                    }
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+        throttleCard.addView(TextView(this).apply {
+            text = getString(R.string.note_draw_throttle)
+            textSize = 12f
+            setTextColor(Ui.subText(this@AppSettingsActivity))
+        })
+        root.addView(throttleCard)
+
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Ui.bg(this@AppSettingsActivity))
             addView(root)
@@ -246,6 +306,7 @@ class AppSettingsActivity : Activity() {
         if (fileText == loadedText) return
         if (ruleEdit.text.toString() != loadedText) return
         loadedGeneration = loaded.generation
+        loadedReftime = loaded.reftime
         loadedText = fileText
         ruleEdit.setText(fileText)
         noteView.text = getString(

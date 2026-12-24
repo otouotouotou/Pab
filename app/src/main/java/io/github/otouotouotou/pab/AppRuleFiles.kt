@@ -35,34 +35,50 @@ object AppRuleFiles {
             "Pab/$packageName.txt"
         )
 
-    /** ルールを (世代, クラス名一覧) で読む。ファイルが無ければ null */
-    fun readRule(packageName: String): Pair<Int, List<String>>? {
+    data class RuleFile(
+        val generation: Int,
+        val classNames: List<String>,
+        // 描画時再判定の間引き時間 ms (v0.36.8〜)。-1 は未設定
+        val reftime: Int = -1
+    )
+
+    /** ルールを読む。ファイルが無ければ null */
+    fun readRule(packageName: String): RuleFile? {
         val file = fileFor(packageName)
         if (!file.exists()) return null
         return try {
             var generation = 0
+            var reftime = -1
             val classes = ArrayList<String>()
             for (line in file.readLines()) {
                 val trimmed = line.trim()
-                if (trimmed.startsWith("gen=")) {
-                    generation = trimmed.removePrefix("gen=").toIntOrNull() ?: 0
-                } else if (trimmed.isNotEmpty()) {
-                    classes.add(trimmed)
+                when {
+                    trimmed.startsWith("gen=") ->
+                        generation = trimmed.removePrefix("gen=").toIntOrNull() ?: 0
+                    trimmed.startsWith("reftime=") ->
+                        reftime = trimmed.removePrefix("reftime=").toIntOrNull() ?: -1
+                    trimmed.isNotEmpty() -> classes.add(trimmed)
                 }
             }
-            generation to classes
+            RuleFile(generation, classes, reftime)
         } catch (t: Throwable) {
             null
         }
     }
 
-    /** 世代を保持してクラス名だけを書き換える */
-    fun writeRule(packageName: String, generation: Int, classNames: List<String>): Boolean {
+    /** 世代と reftime を保持してクラス名だけを書き換える */
+    fun writeRule(
+        packageName: String,
+        generation: Int,
+        classNames: List<String>,
+        reftime: Int = -1
+    ): Boolean {
         return try {
             val file = fileFor(packageName)
             file.parentFile?.mkdirs()
             val text = buildString {
                 append("gen=").append(generation).append('\n')
+                if (reftime >= 0) append("reftime=").append(reftime).append('\n')
                 for (name in classNames) append(name).append('\n')
             }
             file.writeText(text)

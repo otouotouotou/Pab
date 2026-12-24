@@ -14,12 +14,13 @@ object RuleAccess {
 
     data class Loaded(
         val generation: Int,
-        val classNames: List<String>
+        val classNames: List<String>,
+        val reftime: Int = -1
     )
 
     fun load(context: Context, packageName: String): Loaded? {
         return AppRuleFiles.readRule(packageName)?.let {
-            Loaded(it.first, it.second)
+            Loaded(it.generation, it.classNames, it.reftime)
         }
     }
 
@@ -27,8 +28,9 @@ object RuleAccess {
         context: Context,
         packageName: String,
         generation: Int,
-        classNames: List<String>
+        classNames: List<String>,
+        reftime: Int = -1
     ): Boolean {
-        return AppRuleFiles.writeRule(packageName, generation, classNames)
+        return AppRuleFiles.writeRule(packageName, generation, classNames, reftime)
     }
 }

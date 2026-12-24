@@ -39,7 +39,13 @@ object HookState {
 
     private const val DOWNLOAD_DIR = "Download/Pab"
 
-    data class State(val generation: Int, val ruleClasses: List<String>)
+    data class State(
+        val generation: Int,
+        val ruleClasses: List<String>,
+        // 描画時再判定の間引き時間 ms (v0.36.8〜、ルール txt 併記)。
+        // -1 は未設定で、フック側で既定 300ms に倒す
+        val reftime: Int = -1
+    )
 
     /** 直近の read の出所と場所 (診断用。MainHook がログに出す) */
     var lastSource: String = "none"
@@ -86,7 +92,7 @@ object HookState {
 
     private fun writeDownload(context: Context, state: State): Boolean {
         if (Build.VERSION.SDK_INT < 29) return false
-        val text = formatText(state.generation, state.ruleClasses)
+        val text = formatText(state.generation, state.ruleClasses, state.reftime)
         return try {
             val resolver = context.contentResolver
             val existing = findDownloadUri(context)
@@ -135,28 +141,41 @@ object HookState {
         return empty
     }
 
-    fun write(context: Context, generation: Int, ruleClasses: Collection<String>): Boolean {
-        return writeDownload(context, State(generation, ruleClasses.toList()))
+    fun write(
+        context: Context,
+        generation: Int,
+        ruleClasses: Collection<String>,
+        reftime: Int = -1
+    ): Boolean {
+        return writeDownload(context, State(generation, ruleClasses.toList(), reftime))
     }
 
     // ---- 形式 ----
 
     private fun parseText(text: String): State {
         var generation = 0
+        var reftime = -1
         val classes = ArrayList<String>()
         for (line in text.lines()) {
             val trimmed = line.trim()
-            if (trimmed.startsWith("gen=")) {
-                generation = trimmed.removePrefix("gen=").toIntOrNull() ?: 0
-            } else if (trimmed.isNotEmpty()) {
-                classes.add(trimmed)
+            when {
+                trimmed.startsWith("gen=") ->
+                    generation = trimmed.removePrefix("gen=").toIntOrNull() ?: 0
+                trimmed.startsWith("reftime=") ->
+                    reftime = trimmed.removePrefix("reftime=").toIntOrNull() ?: -1
+                trimmed.isNotEmpty() -> classes.add(trimmed)
             }
         }
-        return State(generation, classes)
+        return State(generation, classes, reftime)
     }
 
-    private fun formatText(generation: Int, ruleClasses: List<String>): String = buildString {
+    private fun formatText(
+        generation: Int,
+        ruleClasses: List<String>,
+        reftime: Int = -1
+    ): String = buildString {
         append("gen=").append(generation).append('\n')
+        if (reftime >= 0) append("reftime=").append(reftime).append('\n')
         for (name in ruleClasses) append(name).append('\n')
     }
 }

@@ -48,6 +48,17 @@ object ConfigStore {
      */
     fun alphaHideKey(packageName: String) = "alpha_hide|$packageName"
 
+    /**
+     * 描画時再判定の間引き時間 ms (v0.36.6〜): アプリ別、
+     * 0〜500。未設定は -1 で、フック側で既定 300ms に倒す。
+     * 0 は間引きなし。重いアプリは長め、軽いアプリは短めに
+     * 調整できるようにするための設定。
+     */
+    fun drawThrottleKey(packageName: String) = "draw_throttle|$packageName"
+
+    const val DRAW_THROTTLE_DEFAULT = 300
+    const val DRAW_THROTTLE_MAX = 500
+
     private const val PREFS_NAME = "afr_config"
 
     fun recaptureKey(packageName: String) = "recapture|$packageName"
@@ -74,6 +85,18 @@ object ConfigStore {
     fun setAlphaHide(context: Context, packageName: String, on: Boolean) {
         localPrefs(context).edit()
             .putInt(alphaHideKey(packageName), if (on) 1 else 0)
+            .apply()
+    }
+
+    /** 描画時再判定の間引き時間 ms。未設定は既定値 */
+    fun drawThrottle(context: Context, packageName: String): Int {
+        val v = localPrefs(context).getInt(drawThrottleKey(packageName), -1)
+        return if (v < 0) DRAW_THROTTLE_DEFAULT else v.coerceIn(0, DRAW_THROTTLE_MAX)
+    }
+
+    fun setDrawThrottle(context: Context, packageName: String, ms: Int) {
+        localPrefs(context).edit()
+            .putInt(drawThrottleKey(packageName), ms.coerceIn(0, DRAW_THROTTLE_MAX))
             .apply()
     }
 }

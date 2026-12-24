@@ -33,4 +33,7 @@
     <string name="card_hide_style">隠し方</string>
     <string name="setting_alpha_hide">透明化</string>
     <string name="note_alpha_hide">枠を消すとレイアウトが崩れる時は、場所を残して見た目だけ消します。ONにすると ~ は無効になり、選択クラス全てが透明化されます</string>
+    <string name="card_draw_throttle">再判定の間隔</string>
+    <string name="draw_throttle_value">%1$d ms</string>
+    <string name="note_draw_throttle">描画中にルールを再判定する間隔です。短いほど早く消え、長いほど軽くなります。0 は間引きなしです</string>
 </resources>

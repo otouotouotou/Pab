@@ -121,6 +121,9 @@ class MainHook : XposedModule() {
     @Volatile
     private var ruleClasses: Set<String> = emptySet()
 
+    /** 描画時再判定の間引き時間 ms (ルール txt の reftime=、-1 は未設定) */
+    private var loadedReftime: Int = -1
+
     /** ruleClasses を分解した照合用ルール (state 読み込み時に作る) */
     @Volatile
     private var parsedRules: List<ParsedRule> = emptyList()
@@ -183,6 +186,17 @@ class MainHook : XposedModule() {
 
     /** 除去モードでレイアウト監視を付けた Activity */
     private val removalWatched: MutableSet<Activity> =
+        Collections.newSetFromMap(WeakHashMap())
+
+    /**
+     * v0.36.1: attach 監視を付けた View。
+     * OnGlobalLayoutListener だけでは、レイアウト済みの枠の中に
+     * 後から差し込まれた広告 View (全体のレイアウトが起きない)
+     * を拾えず、再描画まで漏れることがあった (ChMate スレ内
+     * 広告、2026-12-23 実機報告)。View が画面に付いた瞬間にも
+     * 再判定する。ポーリングは電池負荷のため使わない。
+     */
+    private val attachWatched: MutableSet<View> =
         Collections.newSetFromMap(WeakHashMap())
 
     /**
@@ -303,6 +317,26 @@ class MainHook : XposedModule() {
             decor.post { applyRuleHiding(decor) }
             if (removalWatched.add(activity)) {
                 decor.viewTreeObserver.addOnGlobalLayoutListener {
+                    decor.post { applyRuleHiding(decor) }
+                }
+                watchAttach(decor)
+                // v0.36.2: attach でも漏れる形 (付いた後に高さだけ
+                // 後から決まり、レイアウトが起きない) への対処。
+                // 描画のたびに判定するが、ツリー走査は重いので
+                // 前回から間引き時間だけ空ける (既定 300ms、
+                // アプリ別に 0〜500ms 設定可、v0.36.6〜)。
+                // 描画が止まれば判定も止まるため、ポーリングと
+                // 違い電池負荷は描画中だけ。
+                var lastDrawCheck = 0L
+                decor.viewTreeObserver.addOnDrawListener {
+                    val throttle = drawThrottleMs()
+                    if (throttle > 0) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastDrawCheck < throttle) {
+                            return@addOnDrawListener
+                        }
+                        lastDrawCheck = now
+                    }
                     decor.post { applyRuleHiding(decor) }
                 }
             }
@@ -486,13 +520,21 @@ class MainHook : XposedModule() {
             0
         }
         ruleClasses = local.ruleClasses.toSet()
+        // reftime が範囲外 (501 以上) なら 500 に書き戻す。
+        // 手書きで大きな値を入れた場合に txt と実効値をそろえるため。
+        // 負の値と未設定 (-1) はそのまま (既定 300ms 扱い)
+        loadedReftime = if (local.reftime > ConfigStore.DRAW_THROTTLE_MAX) {
+            ConfigStore.DRAW_THROTTLE_MAX
+        } else {
+            local.reftime
+        }
         parsedRules = ruleClasses.map { parseRule(it) }
         stateFileExisted = HookState.lastSource == "download"
         if (remoteGen > local.generation) {
             appliedGeneration = remoteGen
             captureRequested = true
             // 世代の適用だけを記録する (ルールはそのまま残す)
-            HookState.write(activity, remoteGen, local.ruleClasses)
+            HookState.write(activity, remoteGen, local.ruleClasses, loadedReftime)
             log(
                 Log.INFO, TAG,
                 "capture requested for $targetPackage (gen $remoteGen): " +
@@ -500,12 +542,58 @@ class MainHook : XposedModule() {
             )
         } else {
             appliedGeneration = local.generation
+            if (local.generation > remoteGen) {
+                // 再インストール等で remote 世代が戻った場合の自己修復
+                // (v0.36.9〜): txt の gen を remote にそろえる。
+                // そろえないとキャプチャ指示が txt の世代を超えるまで
+                // 効かなくなる。通常使用で gen が進むことはないため、
+                // txt > remote はこのずれだけが原因になる
+                appliedGeneration = remoteGen
+                HookState.write(activity, remoteGen, local.ruleClasses, loadedReftime)
+                log(
+                    Log.INFO, TAG,
+                    "generation resynced for $targetPackage: " +
+                        "txt gen ${local.generation} -> remote gen $remoteGen"
+                )
+            } else if (loadedReftime != local.reftime) {
+                // gen は合っているが reftime だけ範囲外だった場合の書き戻し
+                HookState.write(activity, local.generation, local.ruleClasses, loadedReftime)
+                log(
+                    Log.INFO, TAG,
+                    "reftime clamped for $targetPackage: " +
+                        "${local.reftime} -> $loadedReftime"
+                )
+            }
         }
         if (ruleClasses.isEmpty() || captureRequested) {
             synchronized(selectedClasses) { selectedClasses.addAll(ruleClasses) }
         }
         stateLoaded = true
         log(Log.INFO, TAG, "state loaded for $targetPackage: rule=${ruleClasses.size} class(es), source=${HookState.lastSource}, path=${HookState.lastPath}")
+    }
+
+    /**
+     * v0.36.1: decor 配下の View が画面に付いた瞬間に再判定する。
+     * 既存ツリーの各 View に attach リスナーを付け、付いた View
+     * 配下へもリスナーを広げてから、その部分木だけ判定する。
+     * サイズ付きルールは attach 直後だと幅・高さが 0 のことが
+     * あるため、post でレイアウト後に判定する。
+     */
+    private fun watchAttach(root: View) {
+        collectViews(root) { view ->
+            if (!attachWatched.add(view)) return@collectViews
+            view.addOnAttachStateChangeListener(
+                object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {
+                        watchAttach(v)
+                        v.post { applyRuleHiding(v) }
+                    }
+
+                    override fun onViewDetachedFromWindow(v: View) {
+                    }
+                }
+            )
+        }
     }
 
     /**
@@ -660,7 +748,7 @@ class MainHook : XposedModule() {
      */
     private fun saveRuleAndExit(activity: Activity) {
         val snapshot = synchronized(selectedClasses) { selectedClasses.toList() }
-        val saved = HookState.write(activity, appliedGeneration, snapshot)
+        val saved = HookState.write(activity, appliedGeneration, snapshot, loadedReftime)
         log(
             Log.INFO, TAG,
             "capture finished in $targetPackage: saved=$saved, classes=${snapshot.size}"
@@ -994,6 +1082,14 @@ class MainHook : XposedModule() {
         } catch (t: Throwable) {
             false
         }
+    }
+
+    /** 描画時再判定の間引き時間 ms。ルール txt の reftime= が正
+     *  (v0.36.8〜)。未設定は既定 300ms */
+    private fun drawThrottleMs(): Int {
+        val v = loadedReftime
+        return if (v < 0) ConfigStore.DRAW_THROTTLE_DEFAULT
+        else v.coerceIn(0, ConfigStore.DRAW_THROTTLE_MAX)
     }
 
     /** View を枠ごと消す実処理 (メインスレッドで呼ぶこと) */
