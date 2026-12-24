@@ -95,6 +95,11 @@ normally from then on (no capture, nothing hidden).
 - If the target app is already running (a resident app, for
   example), launching it may not pick up the new mode. Force-stop
   the app first, then press the launch button.
+- Frames inserted after the screen is drawn are re-checked when a
+  view attaches and on draw. The re-check interval can be set per
+  app in its settings (0-500ms, default 300ms). Shorter catches
+  frames sooner, longer is lighter. The setting is stored in the
+  rule file, so it moves together with your rules.
 
 ## Disclaimer
 
@@ -200,6 +205,11 @@ XDA スレッド: https://xdaforums.com/t/module-lsposed-pab-hide-the-frames-you
   も状態を読み直さないためモードが切り替わらないことがあります。
   その場合は対象アプリを強制終了してから起動ボタンを押して
   ください。
+- 画面が描かれた後から差し込まれた枠は、View が画面に付いた時と
+  描画のタイミングで再判定します。再判定の間隔はアプリごとに
+  設定できます (0〜500ms、既定 300ms)。短いほど早く消え、
+  長いほど軽くなります。設定はルールファイルに保存されるため、
+  ルールと一緒に移行できます。
 
 ## 免責事項
 
